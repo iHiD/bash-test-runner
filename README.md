@@ -61,3 +61,10 @@ test_expected_minutes_in_oven() { # @test
 ```
 
 The number is reported as `task_id` for that test in `results.json`.
+
+## Run a program
+
+`./bin/run-program.sh <program-dir>` runs `main.sh` in that folder once.
+The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script.
+The program inherits them, and its library uses them to send each call to the caller and read the reply.
+The program's output, error output and exit code are the same as with `bash main.sh`.
