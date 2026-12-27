@@ -69,4 +69,27 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are the same as with `bash main.sh`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+### Output (`programs.stdout_per_line`)
+
+Each `echo` and `printf` to the program's output reaches the caller as a `stdout_written` event on the calls pipe, in order with the world's calls.
+The event's fields are the line of `main.sh` that printed and the text.
+A print from inside a function names the line in the function, and a print from a sourced file names the line in `main.sh` that led there.
+The text goes to the pipe in place of the program's output.
+
+```
+@stdout_written	8	start\n
+@stdout_written	4	walking\n
+move	5
+@stdout_written	10	a\tb\n
+turn_left	10
+@stdout_written	10	c\\1\n
+```
+
+`echo` and `printf` are builtins, so `bin/run-program.sh` names `program/stdout_per_line.sh` in `BASH_ENV`, and Bash runs it before `main.sh`.
+It defines functions named `echo` and `printf`, which take the builtins' place.
+Each one checks whether its output is still the program's output, and if it is, it builds the text with `printf -v` and sends it, with the line from `BASH_LINENO`.
+A print redirected elsewhere, such as into a pipe, a file or a command substitution, runs the builtin as before.
+Bash can't tell the program's output from its error output when they are the same file, as in a terminal, so there a print redirected to the error output is sent too.
+The output of other commands, such as `cat`, `builtin echo` or a subshell started with `bash`, still goes to the program's output.
