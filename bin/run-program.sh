@@ -25,9 +25,13 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.stdout_per_line\n' >&9
 fi
+
+# Bash runs program/stdout_per_line.sh before main.sh, because BASH_ENV names
+# it, and it sends each echo and printf to the caller.
+program_dir="$(cd "$(dirname "$0")/../program" && pwd)"
 
 cd "$1" || exit 1
 
-exec bash main.sh
+BASH_ENV="${program_dir}/stdout_per_line.sh" exec bash main.sh
