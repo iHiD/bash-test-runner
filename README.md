@@ -69,4 +69,15 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are the same as with `bash main.sh`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+While the program runs, the runner sends each line of `main.sh` before it runs, as `@line_started` and the line.
+Before the next command, the runner sends each variable the last line changed, as `@variable_changed`, the line, the name and the value, cut to 100 characters.
+An array's value is its elements in brackets.
+`bin/run-program.sh` names `program/trace_lines.sh` in `BASH_ENV`, so bash runs it before `main.sh`, and it sets a `DEBUG` trap with `functrace` on.
+The tracer looks only at names that appear in `main.sh` and weren't set before the program started, which keeps each command fast.
+When a function returns, the variables it declared with `local` go back to the values they hid, and the runner doesn't send those as changes.
+The changes made by a function's last line are sent as it returns, and the program's last line is sent when the program ends with exit code 0.
+Several commands on one line, such as `turn_left; walk 2`, are one run of the line.
+A function called inside `$(...)` runs in a subshell, and its lines are sent from there.
+After 10,000 lines the runner sends `@lines_stopped` and the line, and the program carries on without being traced.
