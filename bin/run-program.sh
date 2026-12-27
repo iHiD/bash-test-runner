@@ -21,11 +21,17 @@ if (($# < 1)); then
     exit 1
 fi
 
+# bin/report-errors.sh runs this script again, and sends the program's error
+# to the caller once the program has ended.
+if [ -n "${INTEROP_CALLS:-}" ] && [ -z "${PROGRAM_ERRORS:-}" ]; then
+    exec "$(dirname "$0")/report-errors.sh" "$0" "$@"
+fi
+
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
 
 cd "$1" || exit 1

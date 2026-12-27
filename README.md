@@ -69,4 +69,33 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are the same as with `bash main.sh`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors (`programs.structured_errors`)
+
+When bash stops the program with an error, the runner sends an `error_raised` event on the calls pipe after the program has ended.
+Bash still prints the error to the error output, and the exit code is bash's.
+The event's fields are the kind (`syntax` or `runtime`), the line of `main.sh`, an empty type, because bash's errors have none, and bash's message.
+After those come `file`, which is `main.sh`, and `raw`, which is the text bash printed.
+
+When the error is a command that isn't found, an `error_frame_added` event follows for each place in `main.sh` that was running, innermost first.
+Its fields are the line, the file and the function, which is empty at the top level.
+
+```
+@error_raised	syntax	3		syntax error near unexpected token `fi'	file	main.sh	raw	main.sh: line 3: syntax error near unexpected token `fi'\nmain.sh: line 3: `fi'
+```
+
+```
+@error_raised	runtime	5		jump: command not found	file	main.sh	raw	main.sh: line 5: jump: command not found
+@error_frame_added	5	main.sh	walk
+@error_frame_added	9	main.sh	start
+@error_frame_added	12	main.sh	
+```
+
+Bash reads a program one command at a time, so a syntax error appears only when bash reaches it, and the calls before it still happen.
+An error that bash carries on after, such as a command that isn't found in the middle of the program, sends nothing.
+A program that ends with `exit`, or that the library stops after a failed call, sends no error.
+
+`bin/run-program.sh` hands the run to `bin/report-errors.sh`, which runs `bin/run-program.sh` again with the functions in `bin/error-hooks.sh` exported to the program.
+`command_not_found_handle` records the places in `main.sh` for a command that isn't found, and `exit` records that the program chose to end.
+Once the program has ended, `bin/report-errors.sh` reads the last lines of the error output, and sends the error if bash printed one last and the program didn't call `exit`.
