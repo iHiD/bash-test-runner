@@ -2,6 +2,8 @@
 
 RUN_SCRIPT='./bin/run-program.sh'
 PROGRAM_DIR='tests/data/program_maze'
+# bin/run-program.sh sends this line before the program starts.
+LAUNCHED=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n'
 
 setup() {
     CALLS="$BATS_TEST_TMPDIR/calls"
@@ -19,6 +21,7 @@ run_program_with_replies() {
         i=0
         while IFS= read -r line <&3; do
             echo "$line" >> "$RECEIVED"
+            [[ "$line" == @* ]] && continue
             printf '%b\n' "${replies[i++]}" >&4
         done
     ) &
@@ -29,7 +32,7 @@ run_program_with_replies() {
 @test "run-program: the calls reach the caller with their lines" {
     run_program_with_replies ok ok ok 'ok\ttrue' ok
 
-    expected=$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6\nmove\t7'
+    expected="$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6\nmove\t7'
     [[ "$(< "$RECEIVED")" == "$expected" ]]
 }
 
@@ -43,7 +46,7 @@ run_program_with_replies() {
 @test "run-program: a reply reaches the program" {
     run_program_with_replies ok ok ok 'ok\tfalse'
 
-    expected=$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6'
+    expected="$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6'
     [[ "$(< "$RECEIVED")" == "$expected" ]]
 }
 
@@ -51,12 +54,12 @@ run_program_with_replies() {
     run_program_with_replies ok 'error\thit_a_wall'
 
     [[ "$status" -eq 1 ]]
-    [[ "$(< "$RECEIVED")" == $'program_started\t0\nmove\t4' ]]
+    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\nmove\t4' ]]
 }
 
 @test "run-program: a done reply ends the program" {
     run_program_with_replies ok ok done
 
     [[ "$status" -eq 0 ]]
-    [[ "$(< "$RECEIVED")" == $'program_started\t0\nmove\t4\nturn_left\t5' ]]
+    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5' ]]
 }
