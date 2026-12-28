@@ -81,7 +81,11 @@ __trace_record_changes() {
     done
 }
 
+# The program may turn on set -u, and the tracer reads elements that may be
+# unset, so each trap turns it off until it returns.
 __trace_step() {
+    local -
+    set +u
     [[ ${BASH_SOURCE[1]} == main.sh ]] || return 0
     local __trace_at=$((${#FUNCNAME[@]} - 1)) __trace_line=${BASH_LINENO[0]} __trace_command=$1
 
@@ -124,6 +128,8 @@ __trace_step() {
 # the program ends without an error.
 __trace_finish() {
     local __trace_status=$?
+    local -
+    set +u
     trap - DEBUG
     ((__trace_status == 0 && __trace_count <= __trace_limit)) && __trace_record_changes "${__trace_lines[__trace_depth]}"
     return $__trace_status

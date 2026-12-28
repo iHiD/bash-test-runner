@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 RUN_SCRIPT='./bin/run-program.sh'
 PROGRAM_DIR='tests/data/program_maze'
 # bin/run-program.sh sends this line before the program starts.
-LAUNCHED=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n'
+LAUNCHED=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\n'
 
 setup() {
     CALLS="$BATS_TEST_TMPDIR/calls"
@@ -46,21 +46,21 @@ run_main_with_replies() {
 @test "run-program: the calls reach the caller with their lines" {
     run_program_with_replies ok ok ok 'ok\ttrue' ok
 
-    expected="$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6\nmove\t7'
+    expected="$LAUNCHED"$'program_started\t0\n@stdout_written\t3\tSetting off\\n\nmove\t4\nturn_left\t5\ncan_move\t6\nmove\t7'
     [[ "$(< "$RECEIVED")" == "$expected" ]]
 }
 
-@test "run-program: the program's output and exit code pass through" {
+@test "run-program: the program's exit code passes through" {
     run_program_with_replies ok ok ok 'ok\ttrue' ok
 
     [[ "$status" -eq 3 ]]
-    [[ "$output" == "Setting off" ]]
+    [[ "$output" == "" ]]
 }
 
 @test "run-program: a reply reaches the program" {
     run_program_with_replies ok ok ok 'ok\tfalse'
 
-    expected="$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5\ncan_move\t6'
+    expected="$LAUNCHED"$'program_started\t0\n@stdout_written\t3\tSetting off\\n\nmove\t4\nturn_left\t5\ncan_move\t6'
     [[ "$(< "$RECEIVED")" == "$expected" ]]
 }
 
@@ -68,14 +68,24 @@ run_main_with_replies() {
     run_program_with_replies ok 'error\thit_a_wall'
 
     [[ "$status" -eq 1 ]]
-    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\nmove\t4' ]]
+    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\n@stdout_written\t3\tSetting off\\n\nmove\t4' ]]
 }
 
 @test "run-program: a done reply ends the program" {
     run_program_with_replies ok ok done
 
     [[ "$status" -eq 0 ]]
-    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\nmove\t4\nturn_left\t5' ]]
+    [[ "$(< "$RECEIVED")" == "$LAUNCHED"$'program_started\t0\n@stdout_written\t3\tSetting off\\n\nmove\t4\nturn_left\t5' ]]
+}
+
+@test "run-program: each print is sent with the line that printed it" {
+    PROGRAM_DIR='tests/data/program_output'
+    run_program_with_replies ok ok ok
+
+    expected="$LAUNCHED"$'program_started\t0\n@stdout_written\t8\tstart\\n\n@stdout_written\t4\twalking\\n\nmove\t5\n@stdout_written\t10\ta\\tb\\n\nturn_left\t10\n@stdout_written\t10\tc\\\\1\\n'
+    [[ "$(< "$RECEIVED")" == "$expected" ]]
+    [[ "$status" -eq 0 ]]
+    [[ "$output" == "from a command substitution" ]]
 }
 
 @test "run-program: each line is sent before it runs, with the variables it changed" {
